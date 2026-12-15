@@ -5,9 +5,10 @@ import time
 
 from app.core.config import get_settings
 from app.schemas.invoice import Invoice, InvoiceSource, ReconciliationType
-from app.core.sap_client import SAPClient
+from app.core.sap_client import DOCUMENT_PIN_FIELD, SAPClient
 from app.services.sap_mapper import PurchaseFieldMapping, map_sap_document_to_canonical_rows
 from app.services.normalization import normalize_invoice_data
+from app.utils.pin_utils import find_kra_pin, is_pin_attempt, is_placeholder_pin
 
 logger = logging.getLogger(__name__)
 
@@ -18,23 +19,38 @@ def _backfill_pins_from_business_partners(
     pin_cache: dict[str, str],
     reconciliation_session_id: str,
 ) -> int:
-    """Fills in FederalTaxID from the BP master for documents that carry none.
+    """Puts the best available KRA PIN in each document's FederalTaxID.
 
     SAP copies FederalTaxID onto a marketing document when it is posted, so a PIN added
     to the business partner later never appears on earlier invoices — and the row then
-    reconciles as a PIN Mismatch against a KRA record that does have the PIN.
+    reconciles as a PIN Mismatch against a KRA record that does have the PIN. Some
+    companies also keep the PIN elsewhere and type "N/A" into FederalTaxID.
+
+    Order: a PIN in the document's FederalTaxID, then its U_PinNo, then the business
+    partner. A mistyped PIN on the document is left alone so it is still reported; filler
+    such as "N/A" is cleared when no PIN is found.
 
     `pin_cache` is shared across pages so each CardCode is looked up at most once per
     load; codes with no PIN are cached as "" so misses are not retried either.
     Returns the number of documents actually filled in.
     """
-    def document_pin(doc: dict) -> str:
-        return str(doc.get("FederalTaxID") or "").strip()
-
     def card_code(doc: dict) -> str:
         return str(doc.get("CardCode") or "").strip()
 
-    needed = {card_code(doc) for doc in raw_page if not document_pin(doc) and card_code(doc)}
+    filled = 0
+    unresolved = []
+    for doc in raw_page:
+        current = doc.get("FederalTaxID")
+        if find_kra_pin(current):
+            continue
+        document_pin = find_kra_pin(doc.get(DOCUMENT_PIN_FIELD))
+        if document_pin:
+            doc["FederalTaxID"] = document_pin
+            filled += 1
+        elif not is_pin_attempt(current):
+            unresolved.append(doc)
+
+    needed = {card_code(doc) for doc in unresolved if card_code(doc)}
     unknown = sorted(needed - pin_cache.keys())
     if unknown:
         try:
@@ -51,14 +67,13 @@ def _backfill_pins_from_business_partners(
         for code in unknown:
             pin_cache.setdefault(code, "")
 
-    filled = 0
-    for doc in raw_page:
-        if document_pin(doc):
-            continue
+    for doc in unresolved:
         resolved = pin_cache.get(card_code(doc), "")
         if resolved:
             doc["FederalTaxID"] = resolved
             filled += 1
+        elif is_placeholder_pin(doc.get("FederalTaxID")):
+            doc["FederalTaxID"] = ""
     return filled
 
 
@@ -186,8 +201,8 @@ def _fetch_endpoint_invoices_with_client(
             )
     if pins_backfilled:
         logger.info(
-            f"[ReconciliationSession: {reconciliation_session_id}] {endpoint_name}: recovered PINs from the "
-            f"Business Partner master for {pins_backfilled} document(s) whose FederalTaxID was empty."
+            f"[ReconciliationSession: {reconciliation_session_id}] {endpoint_name}: recovered PINs for "
+            f"{pins_backfilled} document(s) whose FederalTaxID held none."
         )
     logger.info(
         f"[ReconciliationSession: {reconciliation_session_id}] {endpoint_name} ({source_doc_type}) metrics: "

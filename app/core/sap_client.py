@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.exceptions import SAPConnectionError, SAPQueryError
 from app.core.sap_tls import build_verify, is_untrusted_certificate_error
 from app.schemas.invoice import ReconciliationType
+from app.utils.pin_utils import find_kra_pin, is_pin_attempt
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,10 @@ def _login_lock(base_url: str, company_db: str, username: str) -> threading.Lock
         return _login_locks.setdefault(key, threading.Lock())
 
 
+# UDF some companies use for the KRA PIN on the document itself.
+DOCUMENT_PIN_FIELD = "U_PinNo"
+
+
 class SAPClient:
     """
     HTTP Client for connecting to the SAP Business One Service Layer.
@@ -40,6 +45,10 @@ class SAPClient:
         ReconciliationType.SALES: "Invoices",
         ReconciliationType.PURCHASES: "PurchaseInvoices"
     }
+
+    # (base_url, company_db, endpoint) whose documents have no DOCUMENT_PIN_FIELD, so it is
+    # only asked for once per process rather than on every load.
+    _no_document_pin_field: set = set()
 
     def __init__(
         self,
@@ -232,7 +241,9 @@ class SAPClient:
         card_codes: List[str],
         reconciliation_session_id: str = "N/A",
     ) -> Dict[str, str]:
-        """Reads FederalTaxID from the BusinessPartners master for the given CardCodes.
+        """Reads the KRA PIN from the BusinessPartners master for the given CardCodes.
+
+        Uses FederalTaxID, or AdditionalID when that is where the PIN was entered.
 
         A marketing document's FederalTaxID is a snapshot copied from the business partner
         when the document was posted. A KRA PIN added to the BP master afterwards never
@@ -260,11 +271,16 @@ class SAPClient:
             clauses = " or ".join(f"CardCode eq '{code}'" for code in chunk if "'" not in code)
             if not clauses:
                 continue
-            params = {"$select": "CardCode,FederalTaxID", "$filter": clauses}
+            # Without maxpagesize SAP returns its default page (20) and drops the rest.
+            headers = {"Prefer": f"odata.maxpagesize={self.BP_LOOKUP_CHUNK_SIZE}"}
             try:
-                response = self._execute_request_with_retry(
-                    "GET", url, params=params, cookies=self.cookies
-                )
+                for fields in ("CardCode,FederalTaxID,AdditionalID", "CardCode,FederalTaxID"):
+                    response = self._execute_request_with_retry(
+                        "GET", url, params={"$select": fields, "$filter": clauses},
+                        cookies=self.cookies, headers=headers,
+                    )
+                    if response.status_code == 200:
+                        break
                 if response.status_code != 200:
                     logger.warning(
                         f"[ReconciliationSession: {reconciliation_session_id}] BusinessPartners PIN lookup "
@@ -274,7 +290,10 @@ class SAPClient:
                     continue
                 for partner in response.json().get("value", []) or []:
                     code = str(partner.get("CardCode") or "").strip()
-                    pin = str(partner.get("FederalTaxID") or "").strip()
+                    tax_id = str(partner.get("FederalTaxID") or "").strip()
+                    pin = find_kra_pin(tax_id) or find_kra_pin(partner.get("AdditionalID"))
+                    if not pin and is_pin_attempt(tax_id):
+                        pin = tax_id
                     if code and pin:
                         pins[code] = pin
             except Exception as exc:
@@ -324,12 +343,15 @@ class SAPClient:
         for field in extra_select_fields or []:
             if field not in select_fields:
                 select_fields.append(field)
+        pin_field_key = (self.base_url, self.company_db, endpoint_name)
+        use_pin_field = pin_field_key not in self._no_document_pin_field and DOCUMENT_PIN_FIELD not in select_fields
         select_str = ",".join(select_fields)
         params_with_select = {**params, "$select": select_str}
 
         url = f"{self.base_url}/{endpoint_name}"
         next_url = url
         use_select = True
+        pin_field_rejected = False
 
         logger.info(
             f"[ReconciliationSession: {reconciliation_session_id}] Fetching {endpoint_name} from SAP for range {from_date} to {to_date}"
@@ -355,6 +377,8 @@ class SAPClient:
             current_params = None
             if next_url == url:
                 current_params = params_with_select if use_select else params
+                if use_select and use_pin_field:
+                    current_params = {**current_params, "$select": f"{select_str},{DOCUMENT_PIN_FIELD}"}
             else:
                 # SAP treats $top as a total result limit, decrementing it per page.
                 # Reset $top to the original page_size so pagination doesn't stop early.
@@ -391,6 +415,13 @@ class SAPClient:
                 )
                 raise
 
+            # Most companies have no PIN field on the document: ask again without it. Any
+            # error counts, so this optional field can never be what fails a load.
+            if response.status_code != 200 and next_url == url and use_select and use_pin_field:
+                use_pin_field = False
+                pin_field_rejected = response.status_code == 400
+                continue
+
             # Fallback if $select is not supported (OData version mismatch / projection unsupported)
             if response.status_code == 400 and next_url == url and use_select:
                 logger.warning(
@@ -404,6 +435,10 @@ class SAPClient:
                     f"[ReconciliationSession: {reconciliation_session_id}] SAP Query failed with status {response.status_code}: {response.text}"
                 )
                 raise SAPQueryError(f"SAP documents query failed (HTTP {response.status_code}): {response.text}")
+
+            if pin_field_rejected and use_select:
+                # Same query worked without the field, so the field was the problem.
+                self._no_document_pin_field.add(pin_field_key)
 
             json_start = time.perf_counter()
             try:
