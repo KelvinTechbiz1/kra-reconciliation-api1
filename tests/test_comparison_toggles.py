@@ -122,3 +122,23 @@ def test_name_and_date_together_are_multiple_mismatches():
 
     result = _status(sap, kra, compare_partner_name=True, compare_date=True, date_tolerance_days=0)
     assert result.status == ReconciliationStatus.MULTIPLE_MISMATCHES
+
+
+def test_summary_counts_invoices_and_lines_separately():
+    # One SAP invoice with 16% and 0% lines, plus one SAP line without a CU number.
+    sap = [
+        _inv(InvoiceSource.SAP, "100", "300.00", vat="16"),
+        _inv(InvoiceSource.SAP, "100", "200.00", vat="0"),
+        _inv(InvoiceSource.SAP, "", "50.00"),
+    ]
+    # KRA has the same invoice split across two section files.
+    kra = [
+        _inv(InvoiceSource.KRA, "100", "300.00", vat="16"),
+        _inv(InvoiceSource.KRA, "100", "200.00", vat="0"),
+    ]
+
+    summary, _ = reconcile_invoices(sap, kra, amount_tolerance=Decimal("1.00"))
+    assert (summary.total_sap, summary.total_kra) == (3, 2)
+    assert (summary.sap_invoices, summary.kra_invoices) == (2, 1)
+    assert summary.matches == 1
+    assert summary.completion_percentage == 50.0

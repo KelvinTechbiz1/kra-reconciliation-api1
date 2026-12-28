@@ -40,4 +40,9 @@ export interface ReconciliationSummary {
   missing_in_sap: number;
   missing_in_kra: number;
   missing_cu?: number;
+  // Reconciled invoices (one per CU number), as opposed to SAP/KRA source rows.
+  total_reconciled_rows?: number;
+  // Invoices per side; total_sap/total_kra count lines. Absent on older sessions.
+  sap_invoices?: number | null;
+  kra_invoices?: number | null;
 }

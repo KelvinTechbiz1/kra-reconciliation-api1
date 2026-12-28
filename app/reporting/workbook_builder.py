@@ -86,8 +86,10 @@ def _build_summary_workbook(
     match_rate = summary.match_percentage if summary.total_reconciled_rows > 0 else 0.0
 
     counts = [
-        (f"{primary_label} Invoices", summary.total_sap),
-        ("KRA Invoices", summary.total_kra),
+        (f"{primary_label} Invoices", summary.sap_invoices if summary.sap_invoices is not None else summary.total_sap),
+        (f"{primary_label} Lines", summary.total_sap),
+        ("KRA Invoices", summary.kra_invoices if summary.kra_invoices is not None else summary.total_kra),
+        ("KRA Lines", summary.total_kra),
         ("Matched", summary.matches),
         ("Needs Review", needs_review),
         ("Total Reconciled Rows", summary.total_reconciled_rows),

@@ -64,6 +64,11 @@ class ReconciliationSummary(BaseModel):
     match_percentage: float
     completion_percentage: float
     total_reconciled_rows: int = 0
+    # Invoices per side: lines sharing a CU number count once, and each line without
+    # a CU number counts on its own. total_sap/total_kra count lines. None on
+    # sessions reconciled before these were recorded.
+    sap_invoices: int | None = None
+    kra_invoices: int | None = None
     mismatch_stats: MismatchStats
 
 class ReconciliationCompareRequest(BaseModel):

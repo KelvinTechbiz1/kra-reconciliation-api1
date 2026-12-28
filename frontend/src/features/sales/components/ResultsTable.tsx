@@ -72,6 +72,25 @@ interface ResultsTableProps {
 
 
 
+/** A source's invoice count, with its line count underneath. Sessions reconciled
+ * before invoice counts were recorded only have lines, so they show those as records. */
+function SourceCount({ label, invoices, lines }: { label: string; invoices?: number | null; lines: number }) {
+  const hasInvoices = invoices !== undefined && invoices !== null;
+  return (
+    <>
+      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+        {label} {hasInvoices ? "Invoices" : "Records"}
+      </p>
+      <p className="text-2xl font-extrabold mt-1 font-mono text-white">{hasInvoices ? invoices : lines}</p>
+      {hasInvoices && (
+        <p className="text-[11px] text-slate-300 mt-0.5">
+          {lines.toLocaleString()} {lines === 1 ? "line" : "lines"}
+        </p>
+      )}
+    </>
+  );
+}
+
 function CompareCell({
   sapVal,
   kraVal,
@@ -251,7 +270,12 @@ export function ResultsTable({
   const sessionHasResults = (statusCounts.All ?? results.length) > 0;
   if (!sessionHasResults) return null;
 
-  const issuesCount = summary ? summary.total_sap + summary.total_kra - 2 * summary.matches : 0;
+  // Count reconciled invoices, not source rows: one SAP invoice yields a row per VAT rate,
+  // so a row-based count reported matched multi-rate invoices as issues. Uses the same
+  // server count as the Issues chip, so the card and the chip always agree.
+  const issuesCount =
+    statusCounts.Issues ??
+    (summary ? Math.max(0, (summary.total_reconciled_rows ?? 0) - summary.matches) : 0);
 
   return (
     <div className="flex flex-col">
@@ -264,8 +288,7 @@ export function ResultsTable({
             className="rounded-xl p-4 transition-all cursor-pointer flex items-center justify-between group shadow-sm bg-gradient-to-br from-[#0e1734] to-[#16295c] text-white border border-[#23356f] hover:scale-[1.01] hover:shadow-md"
           >
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">SAP Records</p>
-              <p className="text-2xl font-extrabold mt-1 font-mono text-white">{summary.total_sap}</p>
+              <SourceCount label="SAP" invoices={summary.sap_invoices} lines={summary.total_sap} />
             </div>
             <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-amber-400 group-hover:bg-[#f88602] group-hover:text-white transition-all shadow-2xs">
               <Database className="w-5 h-5" />
@@ -278,8 +301,7 @@ export function ResultsTable({
             className="rounded-xl p-4 transition-all cursor-pointer flex items-center justify-between group shadow-sm bg-gradient-to-br from-[#1a274e] to-[#0f1836] text-white border border-[#283b75] hover:scale-[1.01] hover:shadow-md"
           >
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">KRA Records</p>
-              <p className="text-2xl font-extrabold mt-1 font-mono text-white">{summary.total_kra}</p>
+              <SourceCount label="KRA" invoices={summary.kra_invoices} lines={summary.total_kra} />
             </div>
             <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-sky-300 group-hover:bg-sky-500 group-hover:text-white transition-all shadow-2xs">
               <FileSpreadsheet className="w-5 h-5" />

@@ -392,6 +392,8 @@ def reconcile_invoices(
     # Calculate summary metrics
     total_sap = len(sap)
     total_kra = len(kra)
+    sap_invoices = len(sap_norm_list) + len(sap_missing_cu)
+    kra_invoices = len(kra_norm_list) + len(kra_missing_cu)
     matches = sum(1 for r in results if r.status == ReconciliationStatus.MATCH)
     missing_in_sap = sum(1 for r in results if r.status == ReconciliationStatus.MISSING_IN_SAP)
     missing_in_kra = sum(1 for r in results if r.status == ReconciliationStatus.MISSING_IN_KRA)
@@ -409,7 +411,7 @@ def reconcile_invoices(
 
     total_distinct = len(results)
     match_percentage = (matches / total_distinct) * 100.0 if total_distinct > 0 else 100.0
-    completion_percentage = (matches / total_sap) * 100.0 if total_sap > 0 else 100.0
+    completion_percentage = (matches / sap_invoices) * 100.0 if sap_invoices > 0 else 100.0
 
     mismatch_stats = MismatchStats(amount=0, vat=0, date=0)
     for r in results:
@@ -437,6 +439,8 @@ def reconcile_invoices(
         match_percentage=match_percentage,
         completion_percentage=completion_percentage,
         total_reconciled_rows=total_distinct,
+        sap_invoices=sap_invoices,
+        kra_invoices=kra_invoices,
         mismatch_stats=mismatch_stats
     )
 
