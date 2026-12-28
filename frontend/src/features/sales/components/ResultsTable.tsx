@@ -402,7 +402,8 @@ export function ResultsTable({
                   else if (r.status === "VAT_MISMATCH") remark = "VAT Mismatch";
                   else if (r.status === "CU_MISMATCH" || r.status === "CU Mismatch") remark = "CU Mismatch";
                   else if (r.status === "PIN_MISMATCH" || r.status === "PIN Mismatch") remark = "PIN Mismatch";
-                  else if (r.status === "DATE_MISMATCH") remark = "Date Mismatch";
+                  else if (r.status === "DATE_MISMATCH" || r.status === "Date Mismatch") remark = "Date Mismatch";
+                  else if (r.status === "Name Mismatch") remark = "Name Mismatch";
                   else if (r.status === "MULTIPLE_MISMATCHES") remark = "Multiple Mismatches";
                   else if (r.status === "DUPLICATE_SOURCE_KEY") remark = "Duplicate MatchKey";
                 }

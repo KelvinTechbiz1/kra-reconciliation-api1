@@ -85,6 +85,12 @@ class SystemSettingsBase(BaseModel):
     include_credit_notes: bool = Field(default=True)
     include_debit_notes: bool = Field(default=True)
     skip_cancelled: bool = Field(default=True)
+    compare_amount: bool = Field(default=True, description="Flag paired invoices whose total base amount differs")
+    compare_vat: bool = Field(default=True, description="Flag paired invoices whose amount per VAT rate differs")
+    compare_pin: bool = Field(default=True, description="Flag paired invoices whose KRA PIN differs")
+    compare_partner_name: bool = Field(default=False, description="Flag paired invoices whose customer/supplier name differs")
+    compare_date: bool = Field(default=False, description="Flag paired invoices whose dates differ by more than date_tolerance_days")
+    date_tolerance_days: int = Field(default=3, ge=0, le=31, description="Days the SAP and KRA invoice dates may differ")
     sales_cu_source: str = Field(default="U_CUINV", min_length=1, max_length=50, description="SAP field holding the CU number on Sales Invoices")
     purchase_cu_source: str = Field(default="U_CUINV", min_length=1, max_length=50, description="SAP field holding the CU number on Purchase Invoices")
     # Purchase Invoice comparison fields. None means the standard SAP fields

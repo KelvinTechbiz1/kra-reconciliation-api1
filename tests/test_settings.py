@@ -69,6 +69,13 @@ def test_get_and_update_settings(client: TestClient, db_session):
     assert "system_settings" in data
     assert data["system_settings"]["sales_cu_source"] == "U_CUINV"
     assert data["system_settings"]["purchase_cu_source"] == "U_CUINV"
+    # Every check is on until a company switches one off.
+    assert data["system_settings"]["compare_amount"] is True
+    assert data["system_settings"]["compare_vat"] is True
+    assert data["system_settings"]["compare_pin"] is True
+    assert data["system_settings"]["compare_partner_name"] is False
+    assert data["system_settings"]["compare_date"] is False
+    assert data["system_settings"]["date_tolerance_days"] == 3
 
     # 2. Update System Settings
     sys_settings = data["system_settings"]
@@ -82,6 +89,10 @@ def test_get_and_update_settings(client: TestClient, db_session):
         "skip_cancelled": True,
         "sales_cu_source": "U_CUSTOM_SALES_CU",
         "purchase_cu_source": "NumAtCard",
+        "compare_vat": False,
+        "compare_pin": False,
+        "compare_date": True,
+        "date_tolerance_days": 5,
         "version": sys_settings["version"],
         "reason": "Test tolerance update to 15.50 and custom sales CU source",
     }
@@ -92,6 +103,12 @@ def test_get_and_update_settings(client: TestClient, db_session):
     assert updated_sys["base_amount_policy"] == "treat_as_zero"
     assert updated_sys["sales_cu_source"] == "U_CUSTOM_SALES_CU"
     assert updated_sys["purchase_cu_source"] == "NumAtCard"
+    assert updated_sys["compare_amount"] is True
+    assert updated_sys["compare_vat"] is False
+    assert updated_sys["compare_pin"] is False
+    assert updated_sys["compare_date"] is True
+    assert updated_sys["date_tolerance_days"] == 5
+    assert updated_sys["compare_partner_name"] is False
     assert updated_sys["version"] == sys_settings["version"] + 1
 
     # 3. Update SAP Connection

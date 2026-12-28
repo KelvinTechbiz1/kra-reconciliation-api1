@@ -50,6 +50,14 @@ export interface SystemSettings {
   include_credit_notes: boolean;
   include_debit_notes: boolean;
   skip_cancelled: boolean;
+  // Which checks decide a paired invoice's status; the CU number is always compared.
+  compare_amount: boolean;
+  compare_vat: boolean;
+  compare_pin: boolean;
+  // Off by default; date allows date_tolerance_days of difference.
+  compare_partner_name: boolean;
+  compare_date: boolean;
+  date_tolerance_days: number;
   sales_cu_source: string;
   purchase_cu_source: string;
   // Purchase Invoice comparison fields; null means the standard SAP fields.

@@ -16,6 +16,8 @@ STATUS_ORDER: tuple[ReconciliationStatus, ...] = (
     ReconciliationStatus.VAT_MISMATCH,
     ReconciliationStatus.CU_MISMATCH,
     ReconciliationStatus.PIN_MISMATCH,
+    ReconciliationStatus.NAME_MISMATCH,
+    ReconciliationStatus.DATE_MISMATCH,
     ReconciliationStatus.MATCH,
 )
 
@@ -34,6 +36,8 @@ REMARK_MAP: dict[ReconciliationStatus, str] = {
     ReconciliationStatus.VAT_MISMATCH:        "VAT Mismatch",
     ReconciliationStatus.CU_MISMATCH:         "CU Mismatch",
     ReconciliationStatus.PIN_MISMATCH:        "PIN Mismatch",
+    ReconciliationStatus.NAME_MISMATCH:       "Name Mismatch",
+    ReconciliationStatus.DATE_MISMATCH:       "Date Mismatch",
     ReconciliationStatus.MULTIPLE_MISMATCHES: "Multiple Mismatches",
     ReconciliationStatus.MISSING_IN_SAP:      "Missing in SAP",
     ReconciliationStatus.MISSING_IN_KRA:      "Missing in KRA",
@@ -47,8 +51,8 @@ REMARK_MAP: dict[ReconciliationStatus, str] = {
 # STATUS_PRIORITY_VERSION — increment ONLY when STATUS_ORDER changes
 # EXPORT_SCHEMA_VERSION   — increment ONLY when workbook layout or Export.json structure changes
 # REMARK_MAP              — change wording freely; no version tracked
-STATUS_PRIORITY_VERSION: str = "3"
-EXPORT_SCHEMA_VERSION:   str = "2.0"
+STATUS_PRIORITY_VERSION: str = "4"
+EXPORT_SCHEMA_VERSION:   str = "2.1"
 
 
 # ---------------------------------------------------------------------------
@@ -69,6 +73,8 @@ RESULT_FILTERS: dict[str, frozenset[ReconciliationStatus]] = {
     "VAT": frozenset({ReconciliationStatus.VAT_MISMATCH}),
     "CU": frozenset({ReconciliationStatus.CU_MISMATCH}),
     "PIN": frozenset({ReconciliationStatus.PIN_MISMATCH}),
+    "Name": frozenset({ReconciliationStatus.NAME_MISMATCH}),
+    "Date": frozenset({ReconciliationStatus.DATE_MISMATCH}),
     "Multiple": frozenset({
         ReconciliationStatus.MULTIPLE_MISMATCHES,
         ReconciliationStatus.DUPLICATE_SOURCE_KEY,

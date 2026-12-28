@@ -93,7 +93,15 @@ def compare_session_invoices(
         target_company_id = session.company_id or current_user.company_id
         company_setting = SettingsService.get_or_create_company_settings(db, target_company_id)
         summary, results = reconciliation_service.reconcile_invoices(
-            primary_invoices, kra_invoices, amount_tolerance=company_setting.amount_tolerance
+            primary_invoices,
+            kra_invoices,
+            amount_tolerance=company_setting.amount_tolerance,
+            compare_amount=company_setting.compare_amount is not False,
+            compare_vat=company_setting.compare_vat is not False,
+            compare_pin=company_setting.compare_pin is not False,
+            compare_partner_name=bool(company_setting.compare_partner_name),
+            compare_date=bool(company_setting.compare_date),
+            date_tolerance_days=company_setting.date_tolerance_days or 0,
         )
         
         # Clear any stale results for this session (if run again somehow)

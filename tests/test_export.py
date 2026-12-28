@@ -342,7 +342,7 @@ def test_export_metadata_json_fields(client, auth_headers):
 
     with ZipFile(io.BytesIO(res.content)) as zf:
         export_json = json.loads(zf.read("_metadata.json"))
-        assert export_json["schema_version"] == "2.0"
+        assert export_json["schema_version"] == "2.1"
         assert "status_priority_version" in export_json
         assert "record_counts" in export_json
         assert "checksum" in export_json
@@ -570,6 +570,8 @@ def test_worksheet_order_preservation(client, auth_headers):
             "VAT Mismatch",
             "CU Mismatch",
             "PIN Mismatch",
+            "Name Mismatch",
+            "Date Mismatch",
             "Duplicate CU",
             "Multiple Issues"
         ]

@@ -115,6 +115,8 @@ def _build_summary_workbook(
             ("VAT Mismatch", sum(1 for r in rows if r.status == ReconciliationStatus.VAT_MISMATCH)),
             ("CU Mismatch", sum(1 for r in rows if r.status == ReconciliationStatus.CU_MISMATCH)),
             ("PIN Mismatch", sum(1 for r in rows if r.status == ReconciliationStatus.PIN_MISMATCH)),
+            ("Name Mismatch", sum(1 for r in rows if r.status == ReconciliationStatus.NAME_MISMATCH)),
+            ("Date Mismatch", sum(1 for r in rows if r.status == ReconciliationStatus.DATE_MISMATCH)),
             ("Duplicate CU", sum(1 for r in rows if r.status == ReconciliationStatus.DUPLICATE_SOURCE_KEY)),
             ("Multiple Issues", sum(1 for r in rows if r.status == ReconciliationStatus.MULTIPLE_MISMATCHES)),
         ]

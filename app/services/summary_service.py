@@ -18,6 +18,8 @@ def build_summary(
         ReconciliationStatus.VAT_MISMATCH,
         ReconciliationStatus.CU_MISMATCH,
         ReconciliationStatus.PIN_MISMATCH,
+        ReconciliationStatus.NAME_MISMATCH,
+        ReconciliationStatus.DATE_MISMATCH,
         ReconciliationStatus.MULTIPLE_MISMATCHES,
     ))
     duplicate_cu = sum(1 for r in rows if r.status == ReconciliationStatus.DUPLICATE_SOURCE_KEY)
@@ -38,6 +40,8 @@ def build_summary(
                 mismatch_stats.amount += 1
             if not r.vat_match:
                 mismatch_stats.vat += 1
+        if r.status in (ReconciliationStatus.DATE_MISMATCH, ReconciliationStatus.MULTIPLE_MISMATCHES) and not r.date_match:
+            mismatch_stats.date += 1
 
     return ReconciliationSummary(
         total_sap=total_sap,

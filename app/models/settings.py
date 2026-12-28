@@ -15,6 +15,8 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     JSON,
+    true as sa_true,
+    false as sa_false,
 )
 from sqlalchemy.orm import relationship
 
@@ -110,6 +112,16 @@ class CompanySetting(Base):
     include_credit_notes = Column(Boolean, nullable=False, default=True)
     include_debit_notes = Column(Boolean, nullable=False, default=True)
     skip_cancelled = Column(Boolean, nullable=False, default=True)
+
+    # Which checks decide a paired invoice's status. The CU number is always compared,
+    # since it is how SAP and KRA invoices are paired.
+    compare_amount = Column(Boolean, nullable=False, default=True, server_default=sa_true())
+    compare_vat = Column(Boolean, nullable=False, default=True, server_default=sa_true())
+    compare_pin = Column(Boolean, nullable=False, default=True, server_default=sa_true())
+    # Off by default: names and dates often differ between SAP and eTIMS.
+    compare_partner_name = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    compare_date = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    date_tolerance_days = Column(Integer, nullable=False, default=3, server_default="3")
 
     sales_cu_source = Column(
         String(50),

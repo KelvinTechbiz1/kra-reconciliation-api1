@@ -11,6 +11,8 @@ class ReconciliationStatus(str, Enum):
     VAT_MISMATCH        = "VAT Mismatch"
     CU_MISMATCH         = "CU Mismatch"
     PIN_MISMATCH        = "PIN Mismatch"
+    NAME_MISMATCH       = "Name Mismatch"
+    DATE_MISMATCH       = "Date Mismatch"
     MULTIPLE_MISMATCHES = "Multiple Mismatches"
     DUPLICATE_SOURCE_KEY = "Duplicate Source Key"
 

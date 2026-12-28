@@ -104,7 +104,13 @@ def _format_vat_breakdown_str(breakdown: Dict[str, Decimal]) -> str:
 def reconcile_invoices(
     sap: list[Invoice],
     kra: list[Invoice],
-    amount_tolerance: Decimal = None
+    amount_tolerance: Decimal = None,
+    compare_amount: bool = True,
+    compare_vat: bool = True,
+    compare_pin: bool = True,
+    compare_partner_name: bool = False,
+    compare_date: bool = False,
+    date_tolerance_days: int = 0,
 ) -> tuple[ReconciliationSummary, list[ReconciliationResult]]:
     """
     Executes the 7-stage modular reconciliation pipeline:
@@ -115,6 +121,12 @@ def reconcile_invoices(
     Stage 5: Document Validation (Amount, PIN, Date, Partner Name)
     Stage 6: Always-On Tax Breakdown Validation (Category breakdown comparison)
     Stage 7: Result Generation & Status Classification
+
+    compare_amount / compare_vat / compare_pin choose which checks decide a paired
+    invoice's status, per company. A check that is switched off is reported as passing,
+    so it never flags a row. The CU number is always compared: it pairs the invoices.
+    Customer name and invoice date are off unless a company opts in; when either side
+    has no name or date there is nothing to compare, so that check passes.
     """
     if amount_tolerance is None:
         from app.core.config import get_settings
@@ -212,16 +224,25 @@ def reconcile_invoices(
     for cu, sap_norm, kra_norm in paired_tuples:
 
         # Stage 5: Document Validation Checks
-        amount_match = (
+        amount_match = not compare_amount or (
             (sap_norm.total_base * kra_norm.total_base >= 0)
             and abs(sap_norm.total_base - kra_norm.total_base) <= amount_tolerance
         )
-        pin_matches = check_pin_matches(sap_norm.pin, kra_norm.pin)
+        pin_matches = not compare_pin or check_pin_matches(sap_norm.pin, kra_norm.pin)
         partner_name_matches = check_partner_name_matches(sap_norm.partner_name, kra_norm.partner_name)
-        date_match = True
+        if compare_partner_name and not (sap_norm.partner_name.strip() and kra_norm.partner_name.strip()):
+            # eTIMS sales exports often carry no customer name; don't flag what's absent.
+            partner_name_matches = True
+        name_flagged = compare_partner_name and not partner_name_matches
+        date_match = (
+            not compare_date
+            or sap_norm.invoice_date is None
+            or kra_norm.invoice_date is None
+            or abs((sap_norm.invoice_date - kra_norm.invoice_date).days) <= date_tolerance_days
+        )
 
         # Stage 6: Always-On Tax Breakdown Validation
-        vat_breakdown_match = validate_tax_breakdowns(
+        vat_breakdown_match = not compare_vat or validate_tax_breakdowns(
             sap_norm.tax_breakdown, kra_norm.tax_breakdown, amount_tolerance
         )
 
@@ -259,6 +280,22 @@ def reconcile_invoices(
                 kra_value=kra_norm.pin or "—"
             ))
 
+        if name_flagged:
+            differences.append(Difference(
+                field=DifferenceField.PARTNER_NAME,
+                match=False,
+                sap_value=sap_norm.partner_name or "—",
+                kra_value=kra_norm.partner_name or "—"
+            ))
+
+        if not date_match:
+            differences.append(Difference(
+                field=DifferenceField.INVOICE_DATE,
+                match=False,
+                sap_value=sap_norm.invoice_date.isoformat(),
+                kra_value=kra_norm.invoice_date.isoformat()
+            ))
+
         # Stage 7: Status Classification
         if len(differences) > 1:
             status = ReconciliationStatus.MULTIPLE_MISMATCHES
@@ -270,6 +307,10 @@ def reconcile_invoices(
             status = ReconciliationStatus.CU_MISMATCH
         elif not pin_matches:
             status = ReconciliationStatus.PIN_MISMATCH
+        elif name_flagged:
+            status = ReconciliationStatus.NAME_MISMATCH
+        elif not date_match:
+            status = ReconciliationStatus.DATE_MISMATCH
         else:
             status = ReconciliationStatus.MATCH
 
@@ -361,6 +402,8 @@ def reconcile_invoices(
         ReconciliationStatus.VAT_MISMATCH,
         ReconciliationStatus.CU_MISMATCH,
         ReconciliationStatus.PIN_MISMATCH,
+        ReconciliationStatus.NAME_MISMATCH,
+        ReconciliationStatus.DATE_MISMATCH,
         ReconciliationStatus.MULTIPLE_MISMATCHES
     ))
 
@@ -379,6 +422,8 @@ def reconcile_invoices(
                 mismatch_stats.amount += 1
             if not r.vat_match:
                 mismatch_stats.vat += 1
+        if r.status in (ReconciliationStatus.DATE_MISMATCH, ReconciliationStatus.MULTIPLE_MISMATCHES) and not r.date_match:
+            mismatch_stats.date += 1
 
     summary = ReconciliationSummary(
         total_sap=total_sap,

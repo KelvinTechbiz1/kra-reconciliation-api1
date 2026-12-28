@@ -11,6 +11,8 @@ export const RESULT_FILTERS = [
   "VAT",
   "CU",
   "PIN",
+  "Name",
+  "Date",
   "Multiple",
 ] as const;
 

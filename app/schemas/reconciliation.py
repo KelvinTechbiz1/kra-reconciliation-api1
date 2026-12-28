@@ -12,6 +12,7 @@ class DifferenceField(str, Enum):
     INVOICE_DATE = "invoice_date"
     CU_NUMBER = "cu_number"
     PIN = "pin"
+    PARTNER_NAME = "partner_name"
 
 class Difference(BaseModel):
     field: DifferenceField

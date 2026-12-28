@@ -39,6 +39,13 @@ export function SystemSettingsCard({ settings, selectedCompanyId, onSaved }: Sys
     settings.purchase_cu_source || "U_CUINV"
   );
 
+  const [compareAmount, setCompareAmount] = useState(settings.compare_amount !== false);
+  const [compareVat, setCompareVat] = useState(settings.compare_vat !== false);
+  const [comparePin, setComparePin] = useState(settings.compare_pin !== false);
+  const [compareName, setCompareName] = useState(Boolean(settings.compare_partner_name));
+  const [compareDate, setCompareDate] = useState(Boolean(settings.compare_date));
+  const [dateToleranceDays, setDateToleranceDays] = useState(String(settings.date_tolerance_days ?? 3));
+
   const [useCustomPurchaseFields, setUseCustomPurchaseFields] = useState(
     Boolean(settings.purchase_vat_field || settings.purchase_amount_field)
   );
@@ -60,6 +67,12 @@ export function SystemSettingsCard({ settings, selectedCompanyId, onSaved }: Sys
     setUnmappedVatPolicy(settings.unmapped_vat_policy);
     setSalesCuSource(settings.sales_cu_source || "U_CUINV");
     setPurchaseCuSource(settings.purchase_cu_source || "U_CUINV");
+    setCompareAmount(settings.compare_amount !== false);
+    setCompareVat(settings.compare_vat !== false);
+    setComparePin(settings.compare_pin !== false);
+    setCompareName(Boolean(settings.compare_partner_name));
+    setCompareDate(Boolean(settings.compare_date));
+    setDateToleranceDays(String(settings.date_tolerance_days ?? 3));
   }, [settings]);
 
   const [saving, setSaving] = useState(false);
@@ -77,6 +90,12 @@ export function SystemSettingsCard({ settings, selectedCompanyId, onSaved }: Sys
         amount_tolerance: amountTolerance,
         base_amount_policy: baseAmountPolicy,
         unmapped_vat_policy: unmappedVatPolicy,
+        compare_amount: compareAmount,
+        compare_vat: compareVat,
+        compare_pin: comparePin,
+        compare_partner_name: compareName,
+        compare_date: compareDate,
+        date_tolerance_days: Math.min(31, Math.max(0, parseInt(dateToleranceDays, 10) || 0)),
         sales_cu_source: salesCuSource,
         purchase_cu_source: purchaseCuSource,
         // Blank or switched off means the standard SAP fields.
@@ -163,6 +182,68 @@ export function SystemSettingsCard({ settings, selectedCompanyId, onSaved }: Sys
               <div>
                 <strong>High Tolerance Warning:</strong> Variance above KES 1,000.00 will automatically mark invoices as MATCHED despite substantial financial discrepancy.
               </div>
+            </div>
+          )}
+        </div>
+
+        {/* Which checks decide a paired invoice's status */}
+        <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+          <div className="border-b border-slate-200/80 pb-2.5">
+            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-slate-500" />
+              What to Compare
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Invoices are always paired by CU Number. Choose which other differences mark a paired invoice as a
+              mismatch. Values are still shown side by side when a check is off.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <CompareToggle label="CU Number" hint="Always compared" checked disabled />
+            <CompareToggle
+              label="Total (Base Amount)"
+              hint="Sum of amounts excluding VAT, within the tolerance above"
+              checked={compareAmount}
+              onChange={setCompareAmount}
+            />
+            <CompareToggle
+              label="VAT Breakdown"
+              hint="Amount under each VAT rate (16%, 8%, 0%, exempt)"
+              checked={compareVat}
+              onChange={setCompareVat}
+            />
+            <CompareToggle
+              label="KRA PIN"
+              hint="Customer or supplier PIN"
+              checked={comparePin}
+              onChange={setComparePin}
+            />
+            <CompareToggle
+              label="Customer / Supplier Name"
+              hint="Similar names count as a match; skipped when either side has no name"
+              checked={compareName}
+              onChange={setCompareName}
+            />
+            <CompareToggle
+              label="Invoice Date"
+              hint="SAP and KRA dates within the allowed number of days"
+              checked={compareDate}
+              onChange={setCompareDate}
+            />
+          </div>
+          {compareDate && (
+            <div className="flex items-center gap-2.5 text-sm text-slate-700">
+              <label htmlFor="date-tolerance-days">Allowed date difference (days)</label>
+              <input
+                id="date-tolerance-days"
+                type="number"
+                min="0"
+                max="31"
+                step="1"
+                value={dateToleranceDays}
+                onChange={(e) => setDateToleranceDays(e.target.value)}
+                className="w-20 px-2.5 py-1.5 h-9 rounded-lg border border-slate-200 bg-white text-slate-900 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#0e1734]/20 focus:border-[#0e1734]"
+              />
             </div>
           )}
         </div>
@@ -389,6 +470,36 @@ export function SystemSettingsCard({ settings, selectedCompanyId, onSaved }: Sys
         </div>
       </form>
     </div>
+  );
+}
+
+interface CompareToggleProps {
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange?: (value: boolean) => void;
+}
+
+function CompareToggle({ label, hint, checked, disabled, onChange }: CompareToggleProps) {
+  return (
+    <label
+      className={`flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 bg-white ${
+        disabled ? "opacity-70 cursor-not-allowed" : "cursor-pointer hover:border-slate-300"
+      }`}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange?.(e.target.checked)}
+        className="mt-0.5 h-4 w-4 accent-[#0e1734]"
+      />
+      <span>
+        <span className="block text-sm font-medium text-slate-800">{label}</span>
+        <span className="block text-[11px] text-slate-500">{hint}</span>
+      </span>
+    </label>
   );
 }
 
